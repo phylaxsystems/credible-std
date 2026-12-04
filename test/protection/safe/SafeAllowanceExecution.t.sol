@@ -37,6 +37,43 @@ contract AllowanceExecutionSpender {
     }
 }
 
+// Enforces `realAllowance`, but answers `allowance` with two words whose first understates it.
+contract OverlongAllowanceToken {
+    mapping(address owner => uint256) public balanceOf;
+    mapping(address owner => mapping(address spender => uint256)) public realAllowance;
+
+    constructor(address owner) {
+        balanceOf[owner] = 1_000;
+    }
+
+    function allowance(address owner, address spender) external view returns (uint256, uint256) {
+        return (0, realAllowance[owner][spender]);
+    }
+
+    function approve(address spender, uint256 amount) external returns (bool) {
+        realAllowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function increaseAllowance(address spender, uint256 added) external returns (bool) {
+        realAllowance[msg.sender][spender] += added;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        realAllowance[from][msg.sender] -= amount;
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+}
+
+contract OverlongAllowanceSpender {
+    function spend(OverlongAllowanceToken token, address owner, uint256 amount) external {
+        require(token.transferFrom(owner, address(this), amount));
+    }
+}
+
 contract SafeAllowanceExecutionTest is Test, CredibleTest {
     AllowanceExecutionCaller internal caller;
     SpendableAllowanceToken internal token;
@@ -245,6 +282,55 @@ contract SafeAllowanceExecutionTest is Test, CredibleTest {
         _arm(100, true);
         _direct(abi.encodeCall(token.increaseAllowance, (address(spender), type(uint256).max)));
         _assertBalances(0, type(uint256).max);
+    }
+
+    function testFuzzOverlongAllowanceReturndataBlocked(bool batch) public {
+        OverlongAllowanceToken overlong = new OverlongAllowanceToken(address(caller));
+        OverlongAllowanceSpender overlongSpender = new OverlongAllowanceSpender();
+        caller.execTransactionFromModule(
+            address(overlong), 0, abi.encodeCall(overlong.approve, (address(overlongSpender), 90)), 0
+        );
+        SafeTxShapeHelpers.TargetPolicy[] memory targets = new SafeTxShapeHelpers.TargetPolicy[](1);
+        targets[0] = SafeTxShapeHelpers.TargetPolicy(address(overlong), true, false, false, false);
+        SafeTxShapeHelpers.ApprovalPolicy[] memory approvals = new SafeTxShapeHelpers.ApprovalPolicy[](2);
+        approvals[0] = SafeTxShapeHelpers.ApprovalPolicy(address(overlong), address(overlongSpender), 1, 100, false);
+        approvals[1] = SafeTxShapeHelpers.ApprovalPolicy(address(overlong), address(overlongSpender), 2, 100, false);
+        SafeTxShapeHelpers.BatchExecutorPolicy[] memory batches = new SafeTxShapeHelpers.BatchExecutorPolicy[](1);
+        batches[0] =
+            SafeTxShapeHelpers.BatchExecutorPolicy(address(multiSend), MultiSend.multiSend.selector, true, 6, false);
+        cl.assertion(
+            address(caller),
+            abi.encodePacked(
+                type(SafeTxShapeAssertion).creationCode,
+                abi.encode(
+                    targets,
+                    new SafeTxShapeHelpers.SelectorPolicy[](0),
+                    batches,
+                    approvals,
+                    false,
+                    new address[](0),
+                    new address[](0)
+                )
+            ),
+            SafeTxShapeAssertion.assertSafeApprovalPolicy.selector
+        );
+
+        // The real allowance would reach 110 against a cap of 100; the first returned word claims 0.
+        bytes memory increase = abi.encodeCall(overlong.increaseAllowance, (address(overlongSpender), 20));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                SafeTxShapeHelpers.SafeTxShapeAllowanceReadFailed.selector, address(overlong), address(overlongSpender)
+            )
+        );
+        if (batch) {
+            bytes memory spend = abi.encodeCall(overlongSpender.spend, (overlong, address(caller), 110));
+            _batch(bytes.concat(_action(address(overlong), increase), _action(address(overlongSpender), spend)));
+        } else {
+            caller.execTransactionFromModule(address(overlong), 0, increase, 0);
+        }
+        assertEq(overlong.balanceOf(address(caller)), 1_000);
+        assertEq(overlong.balanceOf(address(overlongSpender)), 0);
+        assertEq(overlong.realAllowance(address(caller), address(overlongSpender)), 90);
     }
 
     function _arm(uint256 cap, bool allowUnlimited) internal {

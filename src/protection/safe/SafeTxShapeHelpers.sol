@@ -565,9 +565,7 @@ abstract contract SafeTxShapeHelpers is Assertion {
         PhEvm.StaticCallResult memory result = ph.staticcallAt(
             token, abi.encodeWithSignature("allowance(address,address)", owner, spender), ALLOWANCE_READ_GAS, preFork
         );
-        if (!result.ok || result.data.length < 32) {
-            revert SafeTxShapeAllowanceReadFailed(token, spender);
-        }
+        if (!result.ok || result.data.length != 32) revert SafeTxShapeAllowanceReadFailed(token, spender);
         return abi.decode(result.data, (uint256));
     }
 
