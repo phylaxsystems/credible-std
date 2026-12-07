@@ -50,7 +50,11 @@ for profile in "${profiles[@]}"; do
     forge build "$directory/assertions/src" "$directory/src"
     continue
   fi
-  if ! pcl test -vv --junit > "$report"; then
+  runner=pcl
+  # This example models a standalone host ABI. PCL's transaction executor does
+  # not implement it; the actual Rust host integration is tested in credible-sdk.
+  [[ "$profile" != tee-runtime ]] || runner=forge
+  if ! "$runner" test -vv --junit > "$report"; then
     cat "$report"
     exit 1
   fi
@@ -66,6 +70,9 @@ for profile in "${profiles[@]}"; do
     exit 1
   fi
   case "$profile" in
+    tee-runtime)
+      echo "${profile}: ${testcase_count} Solidity policy tests (host integration in credible-sdk)"
+      ;;
     cap|lighter|royco|symbiotic)
       # These suites currently verify quarantine/deployment behavior only.
       # Passing them is not evidence of runtime assertion coverage.

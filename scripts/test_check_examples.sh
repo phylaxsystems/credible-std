@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
-mkdir -p "$fixture"/{scripts,bin,examples/{assertions-book,micro-patterns,new_demo,vault_demo}}
+mkdir -p "$fixture"/{scripts,bin,examples/{assertions-book,micro-patterns,new_demo,tee-runtime,vault_demo}}
 cp "$root/scripts/check_examples.sh" "$fixture/scripts/"
 git -C "$fixture" init -q
 
@@ -21,6 +21,10 @@ case "$1" in
     ;;
   fmt) ;;
   build) printf '%s\n' "$@" > "$BUILD_LOG" ;;
+  test)
+    echo "$FOUNDRY_PROFILE" >> "$FORGE_LOG"
+    printf '%s\n' '<testcase name="runtime-policy" />'
+    ;;
   *) exit 99 ;;
 esac
 EOF
@@ -32,25 +36,28 @@ printf '%s\n' '<testcase name="fixture" />' 'Assertion gas cost: 1'
 EOF
 chmod +x "$fixture/bin/forge" "$fixture/bin/pcl"
 export PATH="$fixture/bin:$PATH"
-export BUILD_LOG="$fixture/build.log" PCL_LOG="$fixture/pcl.log"
+export BUILD_LOG="$fixture/build.log" PCL_LOG="$fixture/pcl.log" FORGE_LOG="$fixture/forge.log"
 unset FOUNDRY_SRC FOUNDRY_TEST
 check="$fixture/scripts/check_examples.sh"
 
 expect_rejection() {
   local diagnostic="$1"
   shift
-  rm -f "$BUILD_LOG" "$PCL_LOG"
+  rm -f "$BUILD_LOG" "$PCL_LOG" "$FORGE_LOG"
   if "$@" > "$fixture/output" 2>&1; then
     echo "Expected rejection: $*" >&2
     exit 1
   fi
   grep -Fq "$diagnostic" "$fixture/output"
-  [[ ! -e "$BUILD_LOG" && ! -e "$PCL_LOG" ]]
+  [[ ! -e "$BUILD_LOG" && ! -e "$PCL_LOG" && ! -e "$FORGE_LOG" ]]
 }
 
 "$check" --matrix | jq -e \
-  '.profile == ["assertions-book", "micro-patterns", "new_demo", "vault-demo"]' >/dev/null
+  '.profile == ["assertions-book", "micro-patterns", "new_demo", "tee-runtime", "vault-demo"]' >/dev/null
 "$check" new_demo vault-demo >/dev/null
+[[ "$(cat "$PCL_LOG")" == $'new_demo\nvault-demo' ]]
+"$check" tee-runtime >/dev/null
+[[ "$(cat "$FORGE_LOG")" == tee-runtime ]]
 [[ "$(cat "$PCL_LOG")" == $'new_demo\nvault-demo' ]]
 expect_rejection 'Unknown example profile' "$check" new-demo
 expect_rejection 'expected src under' env FOUNDRY_SRC=src "$check" micro-patterns

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 import {Test} from "forge-std/Test.sol";
-import {RuntimePhEvm} from "../../src/RuntimePhEvm.sol";
-import {PortfolioPolicy} from "../../examples/tee-runtime/src/PortfolioPolicy.a.sol";
+import {RuntimePhEvm} from "../../../src/RuntimePhEvm.sol";
+import {PortfolioPolicy} from "../src/PortfolioPolicy.a.sol";
 
 contract RuntimeAssertionTest is Test {
     PortfolioPolicy policy;

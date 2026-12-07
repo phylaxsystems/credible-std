@@ -238,7 +238,7 @@ ignore = ["test/**", "lib/**", "examples/**"]
 
 [profile.tee-runtime]
 src = "examples/tee-runtime/src"
-test = "test/tee-runtime"
+test = "examples/tee-runtime/test"
 out = "out/tee-runtime"
 cache_path = "cache/tee-runtime"
 solc = "0.8.30"
