@@ -235,3 +235,12 @@ repository = "https://github.com/phylaxsystems/credible-std"
 ignore = ["test/**", "lib/**", "examples/**"]
 
 # See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
+
+[profile.tee-runtime]
+src = "examples/tee-runtime/src"
+test = "test/tee-runtime"
+out = "out/tee-runtime"
+cache_path = "cache/tee-runtime"
+solc = "0.8.30"
+evm_version = "cancun"
+optimizer = true

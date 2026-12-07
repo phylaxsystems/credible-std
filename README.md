@@ -476,3 +476,23 @@ MIT
 <div align="center">
 <sub><b>Phylax Systems</b> &nbsp;·&nbsp; <a href="https://docs.phylax.systems">Credible Layer docs</a> &nbsp;·&nbsp; <a href="https://phylax.systems">phylax.systems</a></sub>
 </div>
+
+### Experimental TEE runtime policies
+
+`RuntimeAssertion` and `RuntimePhEvm` define a separate, opt-in workload-policy
+surface. The standalone `credible-sdk/examples/tee-policy-runtime` POC implements
+these host calls in a bounded revm inspector and invokes `check()` per proposal.
+They are **not implemented by the existing transaction assertion executor**;
+legacy `ph` fork/introspection calls are not available in the standalone runner.
+
+The host supplies an immutable snapshot, exact action calldata, typed risk values
+with missing/stale/measured flags, and workload/input commitments. Policies revert
+to reject an action; they never perform HTTP requests or execute side effects.
+`examples/tee-runtime/src/PortfolioPolicy.a.sol` demonstrates normal exposure limits
+and separately bounded recovery actions. `measured` means the runtime obtained the
+signal from its configured workload, not that upstream data is truthful. Hardware
+provenance additionally requires verification of the enclosing attested session.
+
+```sh
+FOUNDRY_PROFILE=tee-runtime forge test
+```
