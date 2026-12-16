@@ -79,7 +79,7 @@ by `@phylax-systems/credible-layer-contracts`.
 Install the latest stable release:
 
 ```bash
-forge install phylaxsystems/credible-std@0.8.1
+forge install phylaxsystems/credible-std@0.9.0
 ```
 
 Or install from master (latest development version):
