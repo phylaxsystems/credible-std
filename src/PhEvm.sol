@@ -577,6 +577,12 @@ interface PhEvm {
     /// @return signal The stored row, or all zeroes if the key or snapshot is unavailable.
     function riskSignal(bytes32 dataset, bytes32 subject) external view returns (RiskSignal memory signal);
 
+    /// @notice Returns the store time of the last complete sync of the snapshot used by `riskSignal`.
+    /// @dev A sync can complete without a provider submission or any matching rows.
+    ///      Requires `AssertionSpec.Reshiram` or `AssertionSpec.Experimental`.
+    /// @return syncedAt Unix seconds, or zero if no snapshot is available.
+    function riskSignalSyncedAt() external view returns (uint64 syncedAt);
+
     // ---------------------------------------------------------------
     //  V2: Protection suite, oracle sanity
     // ---------------------------------------------------------------

@@ -12,6 +12,19 @@ contract RiskSignalTest is Test, Credible {
         assertEq(PhEvm.riskSignal.selector, bytes4(0x0fb6f698));
     }
 
+    function testSyncTimeIsIndependentOfAMissingRow() public {
+        assertEq(PhEvm.riskSignalSyncedAt.selector, bytes4(0x90d0090e));
+        bytes memory sync = abi.encodeCall(PhEvm.riskSignalSyncedAt, ());
+        vm.mockCall(address(ph), sync, abi.encode(0));
+        assertEq(ph.riskSignalSyncedAt(), 0);
+
+        uint64 timestamp = uint64(type(uint32).max) + 2;
+        vm.mockCall(address(ph), sync, abi.encode(timestamp));
+        vm.mockCall(address(ph), abi.encodeCall(PhEvm.riskSignal, (FLAGS, bytes32(0))), abi.encode(0, 0, 0));
+        assertEq(ph.riskSignal(FLAGS, bytes32(0)).updatedAt, 0);
+        assertEq(ph.riskSignalSyncedAt(), timestamp);
+    }
+
     function testRiskSignalDecodesFullWidthValueAndTimestamps() public {
         bytes32 subject = bytes32(uint256(0x1234));
         bytes memory callData = abi.encodeCall(PhEvm.riskSignal, (FLAGS, subject));
