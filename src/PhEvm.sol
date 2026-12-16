@@ -570,7 +570,7 @@ interface PhEvm {
     ///      The precompile returns expired signals unchanged. The assertion decides whether
     ///      to accept them. Row age does not measure snapshot freshness.
     ///      Requires `AssertionSpec.Reshiram` or `AssertionSpec.Experimental`.
-    /// @param dataset keccak256 of the dataset slug, for example keccak256("batch-verifier").
+    /// @param dataset The hash of the dataset slug, for example `keccak256("example-dataset")`.
     /// @param subject The key: a bytes32 identifier or an address as bytes32(uint256(uint160(account))).
     /// @return signal The stored row, or all zeroes if the key or snapshot is unavailable.
     function riskSignal(bytes32 dataset, bytes32 subject) external view returns (RiskSignal memory signal);
