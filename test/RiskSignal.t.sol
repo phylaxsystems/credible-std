@@ -12,6 +12,17 @@ contract RiskSignalTest is Test, Credible {
         assertEq(PhEvm.riskSignal.selector, bytes4(0x0fb6f698));
     }
 
+    function testRiskSignalDecodesFullWidthValueAndTimestamps() public {
+        bytes32 subject = bytes32(uint256(0x1234));
+        bytes memory callData = abi.encodeCall(PhEvm.riskSignal, (FLAGS, subject));
+        vm.mockCall(address(ph), callData, abi.encode(type(uint256).max, 90, 120));
+
+        PhEvm.RiskSignal memory signal = ph.riskSignal(FLAGS, subject);
+        assertEq(signal.value, type(uint256).max);
+        assertEq(signal.updatedAt, 90);
+        assertEq(signal.validUntil, 120);
+    }
+
     // Example policy: require an explicit, unexpired zero flag.
     function allowsDeposit(address account) internal view returns (bool) {
         PhEvm.RiskSignal memory s = ph.riskSignal(FLAGS, bytes32(uint256(uint160(account))));
@@ -29,7 +40,7 @@ contract RiskSignalTest is Test, Credible {
         assertFalse(allowsDeposit(account));
         vm.mockCall(address(ph), callData, abi.encode(0, 90, 120));
         assertTrue(allowsDeposit(account));
-        vm.warp(120);
+        vm.mockCall(address(ph), callData, abi.encode(0, 90, 119));
         assertFalse(allowsDeposit(account));
     }
 }

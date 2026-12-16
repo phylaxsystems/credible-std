@@ -555,7 +555,8 @@ interface PhEvm {
     // ---------------------------------------------------------------
 
     /// @notice A provider's value and its update and expiry times in Unix seconds.
-    /// @dev `updatedAt == 0` means the signal is missing. A present signal can have `value == 0`.
+    /// @dev `updatedAt == 0` means no signal was returned.
+    ///      A present signal can have `value == 0`.
     struct RiskSignal {
         /// @notice Provider-defined value.
         uint256 value;
@@ -566,7 +567,8 @@ interface PhEvm {
     }
 
     /// @notice Reads a key from any dataset in the snapshot pinned for this build.
-    /// @dev Check `signal.updatedAt == 0` to detect a missing signal. Zero is a valid `value`.
+    /// @dev `signal.updatedAt == 0` means no signal was returned.
+    ///      A present signal can have `signal.value == 0`.
     ///      The precompile returns expired signals unchanged. The assertion decides whether
     ///      to accept them. Row age does not measure snapshot freshness.
     ///      Requires `AssertionSpec.Reshiram` or `AssertionSpec.Experimental`.
