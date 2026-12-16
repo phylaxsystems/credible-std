@@ -554,20 +554,22 @@ interface PhEvm {
     //  V2: Risk signals
     // ---------------------------------------------------------------
 
-    /// @notice One provider value and the timestamps needed to assess it, in Unix seconds.
+    /// @notice A provider's value and its update and expiry times in Unix seconds.
+    /// @dev `updatedAt == 0` means the signal is missing. A present signal can have `value == 0`.
     struct RiskSignal {
-        /// @notice Provider-defined value. Zero is a valid value.
+        /// @notice Provider-defined value.
         uint256 value;
-        /// @notice When the store last changed this row, or zero if no row is available.
+        /// @notice When the store last changed this signal.
         uint64 updatedAt;
-        /// @notice First second the row is expired, or NO_EXPIRY.
+        /// @notice First second the signal is expired, or `NO_EXPIRY`.
         uint64 validUntil;
     }
 
     /// @notice Reads a key from any dataset in the snapshot pinned for this build.
-    /// @dev Requires AssertionSpec.Reshiram or AssertionSpec.Experimental. Check updatedAt != 0
-    ///      for presence. Expired rows are returned unchanged. The assertion decides whether
-    ///      to accept a missing or expired row. Row age does not measure snapshot freshness.
+    /// @dev Check `signal.updatedAt == 0` to detect a missing signal. Zero is a valid `value`.
+    ///      The precompile returns expired signals unchanged. The assertion decides whether
+    ///      to accept them. Row age does not measure snapshot freshness.
+    ///      Requires `AssertionSpec.Reshiram` or `AssertionSpec.Experimental`.
     /// @param dataset keccak256 of the dataset slug, for example keccak256("batch-verifier").
     /// @param subject The key: a bytes32 identifier or an address as bytes32(uint256(uint160(account))).
     /// @return signal The stored row, or all zeroes if the key or snapshot is unavailable.
