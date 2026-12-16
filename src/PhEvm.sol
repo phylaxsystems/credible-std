@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.13;
 
+/// @dev A risk signal with this expiry stays valid until replaced or removed.
+uint64 constant NO_EXPIRY = 253402300799;
+
 /// @title PhEvm
 /// @author Phylax Systems
 /// @notice Precompile interface for accessing transaction state within assertions
@@ -546,6 +549,37 @@ interface PhEvm {
     /// @param target The address whose anomaly context to read.
     /// @return ctx The anomaly context for `target` in the current tx.
     function anomalyContext(address target) external view returns (AnomalyContext memory ctx);
+
+    // ---------------------------------------------------------------
+    //  V2: Risk signals
+    // ---------------------------------------------------------------
+
+    /// @notice One provider value and the timestamps needed to assess it, in Unix seconds.
+    struct RiskSignal {
+        /// @notice Whether the pinned snapshot contains this key, even if the row has expired.
+        bool found;
+        /// @notice Provider-defined value. Zero is a valid value.
+        uint256 value;
+        /// @notice This row's sequence number across all datasets.
+        uint64 version;
+        /// @notice When the store accepted the last change to this row.
+        uint64 updatedAt;
+        /// @notice First second the row is expired, or NO_EXPIRY.
+        uint64 validUntil;
+        /// @notice Last complete sync of the snapshot, or zero if none completed.
+        uint64 syncedAt;
+    }
+
+    /// @notice Reads a key from any dataset in the snapshot pinned for this build.
+    /// @dev Requires AssertionSpec.Reshiram or AssertionSpec.Experimental. Missing or stale data
+    ///      never causes a revert. Check syncedAt first: zero means unavailable, and a sync older
+    ///      than your policy allows is stale. Neither tells you whether the key is absent.
+    ///      With a usable sync, !found means missing. A present row expires when validUntil !=
+    ///      NO_EXPIRY and block.timestamp >= validUntil. Otherwise read value, including zero.
+    /// @param dataset keccak256 of the dataset slug, for example keccak256("batch-verifier").
+    /// @param subject The key: a bytes32 identifier or an address as bytes32(uint256(uint160(account))).
+    /// @return signal The stored row, or zeroes except for syncedAt when the key is missing.
+    function riskSignal(bytes32 dataset, bytes32 subject) external view returns (RiskSignal memory signal);
 
     // ---------------------------------------------------------------
     //  V2: Protection suite, oracle sanity
