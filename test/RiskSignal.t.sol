@@ -12,21 +12,24 @@ contract RiskSignalTest is Test, Credible {
         assertEq(PhEvm.riskSignal.selector, bytes4(0x0fb6f698));
     }
 
-    // Example policy: require a recent sync and reject only active, nonzero flags.
+    // Example policy: require an explicit, unexpired zero flag.
     function allowsDeposit(address account) internal view returns (bool) {
         PhEvm.RiskSignal memory s = ph.riskSignal(FLAGS, bytes32(uint256(uint160(account))));
-        require(s.syncedAt != 0 && block.timestamp <= uint256(s.syncedAt) + 60, "risk feed unavailable");
         bool active = s.validUntil == NO_EXPIRY || block.timestamp < s.validUntil;
-        return !s.found || !active || s.value == 0;
+        return s.updatedAt != 0 && active && s.value == 0;
     }
 
-    function testAddressFlagExpiresAtItsDeadline() public {
+    function testZeroFlagRequiresAPresentRowAndExpiresAtItsDeadline() public {
         address account = address(0x1234);
         bytes memory callData = abi.encodeCall(PhEvm.riskSignal, (FLAGS, bytes32(uint256(0x1234))));
-        vm.mockCall(address(ph), callData, abi.encode(true, 1, 42, 90, 120, 100));
         vm.warp(119);
+        vm.mockCall(address(ph), callData, abi.encode(0, 0, 0));
         assertFalse(allowsDeposit(account));
-        vm.warp(120);
+        vm.mockCall(address(ph), callData, abi.encode(1, 90, NO_EXPIRY));
+        assertFalse(allowsDeposit(account));
+        vm.mockCall(address(ph), callData, abi.encode(0, 90, 120));
         assertTrue(allowsDeposit(account));
+        vm.warp(120);
+        assertFalse(allowsDeposit(account));
     }
 }

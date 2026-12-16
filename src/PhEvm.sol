@@ -556,29 +556,21 @@ interface PhEvm {
 
     /// @notice One provider value and the timestamps needed to assess it, in Unix seconds.
     struct RiskSignal {
-        /// @notice Whether the pinned snapshot contains this key, even if the row has expired.
-        bool found;
         /// @notice Provider-defined value. Zero is a valid value.
         uint256 value;
-        /// @notice This row's sequence number across all datasets.
-        uint64 version;
-        /// @notice When the store accepted the last change to this row.
+        /// @notice When the store last changed this row, or zero if no row is available.
         uint64 updatedAt;
         /// @notice First second the row is expired, or NO_EXPIRY.
         uint64 validUntil;
-        /// @notice Last complete sync of the snapshot, or zero if none completed.
-        uint64 syncedAt;
     }
 
     /// @notice Reads a key from any dataset in the snapshot pinned for this build.
-    /// @dev Requires AssertionSpec.Reshiram or AssertionSpec.Experimental. Missing or stale data
-    ///      never causes a revert. Check syncedAt first: zero means unavailable, and a sync older
-    ///      than your policy allows is stale. Neither tells you whether the key is absent.
-    ///      With a usable sync, !found means missing. A present row expires when validUntil !=
-    ///      NO_EXPIRY and block.timestamp >= validUntil. Otherwise read value, including zero.
+    /// @dev Requires AssertionSpec.Reshiram or AssertionSpec.Experimental. Check updatedAt != 0
+    ///      for presence. Expired rows are returned unchanged. The assertion decides whether
+    ///      to accept a missing or expired row. Row age does not measure snapshot freshness.
     /// @param dataset keccak256 of the dataset slug, for example keccak256("batch-verifier").
     /// @param subject The key: a bytes32 identifier or an address as bytes32(uint256(uint160(account))).
-    /// @return signal The stored row, or zeroes except for syncedAt when the key is missing.
+    /// @return signal The stored row, or all zeroes if the key or snapshot is unavailable.
     function riskSignal(bytes32 dataset, bytes32 subject) external view returns (RiskSignal memory signal);
 
     // ---------------------------------------------------------------
