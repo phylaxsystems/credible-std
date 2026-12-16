@@ -1,7 +1,7 @@
 {
   "name": "@phylax-systems/credible-std",
   "description": "Solidity standard library for writing Credible Layer assertions",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "license": "MIT",
   "author": {
     "name": "Phylax Systems",
