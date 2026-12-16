@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.13;
 
+/// @dev A risk signal with this expiry stays valid until replaced or removed.
+uint64 constant NO_EXPIRY = 253402300799;
+
 /// @title PhEvm
 /// @author Phylax Systems
 /// @notice Precompile interface for accessing transaction state within assertions
@@ -546,6 +549,33 @@ interface PhEvm {
     /// @param target The address whose anomaly context to read.
     /// @return ctx The anomaly context for `target` in the current tx.
     function anomalyContext(address target) external view returns (AnomalyContext memory ctx);
+
+    // ---------------------------------------------------------------
+    //  V2: Risk signals
+    // ---------------------------------------------------------------
+
+    /// @notice A provider's value and its update and expiry times in Unix seconds.
+    /// @dev `updatedAt == 0` means no signal was returned.
+    ///      A present signal can have `value == 0`.
+    struct RiskSignal {
+        /// @notice Provider-defined value.
+        uint256 value;
+        /// @notice When the store last changed this signal.
+        uint64 updatedAt;
+        /// @notice First second the signal is expired, or `NO_EXPIRY`.
+        uint64 validUntil;
+    }
+
+    /// @notice Reads a key from any dataset in the snapshot pinned for this build.
+    /// @dev `signal.updatedAt == 0` means no signal was returned.
+    ///      A present signal can have `signal.value == 0`.
+    ///      The precompile returns expired signals unchanged. The assertion decides whether
+    ///      to accept them. Row age does not measure snapshot freshness.
+    ///      Requires `AssertionSpec.Reshiram` or `AssertionSpec.Experimental`.
+    /// @param dataset The hash of the dataset slug, for example `keccak256("example-dataset")`.
+    /// @param subject The key: a bytes32 identifier or an address as bytes32(uint256(uint160(account))).
+    /// @return signal The stored row, or all zeroes if the key or snapshot is unavailable.
+    function riskSignal(bytes32 dataset, bytes32 subject) external view returns (RiskSignal memory signal);
 
     // ---------------------------------------------------------------
     //  V2: Protection suite, oracle sanity
